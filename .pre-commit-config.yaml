@@ -57,4 +57,4 @@ repos:
     rev: v1.13.0
     hooks:
       - id: mypy
-        args: ['--ignore-missing-imports', '--no-strict-optional']
+        args: ['--install-types', '--non-interactive', '--ignore-missing-imports', '--no-strict-optional']
