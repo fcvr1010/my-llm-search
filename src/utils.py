@@ -70,7 +70,9 @@ def fetch_page_content(url: str, timeout: int = 10) -> Optional[str]:
         return None
 
 
-def truncate_to_token_limit(text: str, max_tokens: int, model: str = "gpt-3.5-turbo") -> str:
+def truncate_to_token_limit(
+    text: str, max_tokens: int, model: str = "gpt-3.5-turbo"
+) -> str:
     """
     Truncate text to fit within a token limit.
 
@@ -107,7 +109,7 @@ def extract_json_from_text(text: str) -> Optional[list]:
         Parsed JSON array or None if not found
     """
     # Try to find JSON array in the text
-    json_pattern = r'\[.*?\]'
+    json_pattern = r"\[.*?\]"
     matches = re.findall(json_pattern, text, re.DOTALL)
 
     for match in matches:

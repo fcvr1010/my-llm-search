@@ -7,20 +7,23 @@ from typing import Optional
 from langchain_ollama import ChatOllama
 
 from src.config import config
+from src.ui import ui
 
 
 class ContentEvaluatorAgent:
     """Agent that evaluates the relevance of search result content to a user query."""
 
-    def __init__(self, model_name: str = None):
+    def __init__(self):
         """Initialize the content evaluator agent."""
         self.llm = ChatOllama(
             base_url=config.ollama_base_url,
-            model=model_name or config.ollama_model,
-            temperature=0.0,  # Use deterministic evaluation
+            model=config.content_evaluator_model,
+            temperature=config.content_evaluator_temperature,
         )
 
-    def evaluate_relevance(self, user_query: str, content: str, title: str) -> tuple[float, str]:
+    def evaluate_relevance(
+        self, user_query: str, content: str, title: str
+    ) -> tuple[float, str]:
         """
         Evaluate how relevant a piece of content is to answering the user's query.
 
@@ -48,7 +51,9 @@ SOURCE CONTENT:
 
         try:
             response = self.llm.invoke(messages)
-            response_text = response.content if hasattr(response, "content") else str(response)
+            response_text = (
+                response.content if hasattr(response, "content") else str(response)
+            )
 
             # Extract JSON from response
             score_data = self._extract_json_score(response_text)
@@ -60,11 +65,11 @@ SOURCE CONTENT:
                 reasoning = score_data.get("reasoning", "")
                 return score, reasoning
             else:
-                print(f"  Warning: Could not parse score from response: {response_text}")
+                ui.add_warning(f"Could not parse score from response: {response_text}")
                 return 0.5, "Could not parse score"
 
         except Exception as e:
-            print(f"  Error evaluating content: {e}")
+            ui.add_error(f"Error evaluating content: {e}")
             return 0.5, f"Error: {str(e)}"
 
     def _extract_json_score(self, text: str) -> Optional[dict]:

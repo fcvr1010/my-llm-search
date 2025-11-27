@@ -18,9 +18,7 @@ from src.workflow.graph import SearchWorkflow
 
 def main():
     """Main entry point."""
-    parser = argparse.ArgumentParser(
-        description="Agentic LLM search system with web search capabilities"
-    )
+    parser = argparse.ArgumentParser(description="Agentic LLM search system")
     parser.add_argument(
         "query",
         nargs="*",
@@ -32,31 +30,34 @@ def main():
         action="store_true",
         help="Run in interactive mode",
     )
-    parser.add_argument(
-        "-m",
-        "--model",
-        default=None,
-        help="Ollama model to use (default: from config)",
-    )
 
     args = parser.parse_args()
 
     # Initialize the workflow
     with ui.status("Initializing search workflow..."):
-        workflow = SearchWorkflow(model_name=args.model)
+        workflow = SearchWorkflow()
     ui.print_info("✓ Workflow ready!")
 
     if args.interactive:
         # Interactive mode
+        from prompt_toolkit.history import InMemoryHistory
+
         ui.print_welcome()
         ui.console.print()
 
+        # Create history object to persist across queries
+        history = InMemoryHistory()
+
         while True:
             try:
-                query = ui.console.input("[bold cyan]Query:[/bold cyan] ").strip()
+                query = ui.get_input("Query: ", history=history).strip()
                 if query.lower() in ["exit", "quit", "q"]:
                     ui.print_goodbye()
                     break
+
+                if query.lower() in ["clear", "cls"]:
+                    ui.console.clear()
+                    continue
 
                 if not query:
                     continue
@@ -66,6 +67,10 @@ def main():
                 ui.stream_answer(workflow.run(query))
 
             except KeyboardInterrupt:
+                ui.print_goodbye()
+                break
+            except EOFError:
+                # Handle Ctrl+D
                 ui.print_goodbye()
                 break
             except Exception as e:

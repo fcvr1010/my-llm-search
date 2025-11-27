@@ -6,10 +6,10 @@ An agentic LLM-based search system with web search capabilities. Uses LangGraph 
 
 - **Intelligent Routing**: Automatically determines whether to search the web or answer directly
 - **Multi-Query Generation**: Converts questions into effective search queries
-- **Parallel Content Fetching**: Concurrent URL fetching for faster results (up to 5x speedup)
+- **Parallel Fetch+Score Pipeline**: Concurrent URL fetching and relevance scoring (configurable parallelism, default: 5 workers)
 - **AI-Powered Content Evaluation**: LLM scores each result's relevance (0.0 to 1.0)
 - **Quality Filtering**: Automatically excludes low-relevance results below threshold (default: 0.3)
-- **Smart Result Ranking**: Automatically ranks and prioritizes most relevant sources
+- **Smart Result Ranking**: Fetches all results, scores them, and keeps top N by relevance score
 - **Token-Optimized Selection**: Allocates token budget to highest-ranked content
 - **Answer Synthesis**: Compiles information from multiple sources into coherent answers
 - **Inline Citations**: Automatic citation tracking with inline source references [N]
@@ -71,6 +71,11 @@ Edit `src/config.py` to configure:
 - **Ollama**: Base URL and model (default: `francesco-desktop.local:11434`)
 - **SearXNG**: Base URL (default: `francesco-desktop.local:8888`)
 - **Token limits**: Maximum context size for search results (default: 8000 tokens)
+- **Fetch parallelism**: Number of parallel fetch+score operations (default: 5)
+  - Controls how many URLs are fetched and scored concurrently
+  - Higher values = faster but more resource-intensive
+- **Max results to use**: Number of top-scored results to keep (default: 10)
+  - After scoring all fetched results, only the top N by relevance are used
 - **Relevance threshold**: Minimum score to include a result (default: 0.3)
   - Results scoring below this threshold are excluded from the context
   - Range: 0.0 (include everything) to 1.0 (only perfect matches)
@@ -137,16 +142,18 @@ When web search is triggered:
 
 1. **Query Generation**: Creates 1-3 optimized search queries
 2. **Parallel Search**: Executes all queries against SearXNG simultaneously
-3. **Concurrent Fetching**: Fetches top URLs in parallel (ThreadPoolExecutor with 5 workers)
-4. **Content Evaluation**: Each result is scored for relevance:
-   - 0.0 = Completely irrelevant
-   - 0.5 = Somewhat relevant
-   - 1.0 = Directly answers the question
-5. **Quality Filtering**: Results below threshold (default 0.3) are automatically excluded
-6. **Intelligent Ranking**: Remaining results sorted by relevance score (highest first)
+3. **Parallel Fetch+Score Pipeline**:
+   - All search results are fetched and scored concurrently (configurable parallelism, default: 5 workers)
+   - Each URL is fetched and immediately scored for relevance in a single pipeline
+   - Content evaluation scores each result (0.0 = irrelevant, 0.5 = somewhat relevant, 1.0 = directly answers)
+4. **Quality Filtering**: Results below threshold (default 0.3) are automatically excluded
+5. **Intelligent Ranking**: All scored results are sorted by relevance score (highest first)
+6. **Top-N Selection**: Only the top N results by score are kept (default: 10)
 7. **Token Optimization**: Token budget allocated to highest-ranked sources
 8. **Answer Compilation**: Synthesizes final answer with inline citations
 9. **Answer Verification**: Validates alignment between answer and sources (GOOD/ACCEPTABLE/MISALIGNED)
+
+**Key Optimization**: The fetch+score pipeline processes all search results in parallel, then selects the most relevant ones by score rather than simply using the first N results. This ensures the highest quality content is used for answer generation.
 
 ## Citations & Relevance Scores
 
@@ -157,6 +164,7 @@ When the system uses web search, answers include:
    - Multiple sources: "The stock price increased [2, 3]."
 
 2. **Source list with relevance scores**: Complete list of sources appended at the end
+
    ```
    ---
    Sources:
@@ -193,11 +201,13 @@ The verifier provides reasoning for its assessment, helping you understand the r
 ## Example Queries
 
 **Queries that trigger web search:**
+
 - "What is the current price of Bitcoin?"
 - "Latest news about SpaceX launches"
 - "Python 3.12 new features"
 
 **Queries answered directly:**
+
 - "Explain how quicksort works"
 - "What is the difference between TCP and UDP?"
 - "Write a Python function to reverse a string"

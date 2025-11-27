@@ -3,17 +3,18 @@
 from langchain_ollama import ChatOllama
 
 from src.config import config
+from src.ui import ui
 
 
 class RouterAgent:
     """Agent that routes queries to either search or direct answer."""
 
-    def __init__(self, model_name: str = None):
+    def __init__(self):
         """Initialize the router agent."""
         self.llm = ChatOllama(
             base_url=config.ollama_base_url,
-            model=model_name or config.ollama_model,
-            temperature=0.1,  # Low temperature for more deterministic routing
+            model=config.router_model,
+            temperature=config.router_temperature,
         )
 
     def route(self, query: str) -> str:
@@ -41,5 +42,7 @@ class RouterAgent:
             return "DIRECT"
         else:
             # Default to search if unclear
-            print(f"Warning: Unclear routing decision: {decision}, defaulting to SEARCH")
+            ui.add_warning(
+                f"Unclear routing decision: {decision}, defaulting to SEARCH"
+            )
             return "SEARCH"

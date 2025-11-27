@@ -10,12 +10,12 @@ from src.config import config
 class AnswerCompilerAgent:
     """Agent that compiles search results into a final answer."""
 
-    def __init__(self, model_name: str = None):
+    def __init__(self):
         """Initialize the answer compiler agent."""
         self.llm = ChatOllama(
             base_url=config.ollama_base_url,
-            model=model_name or config.ollama_model,
-            temperature=config.ollama_temperature,
+            model=config.answer_compiler_model,
+            temperature=config.answer_compiler_temperature,
         )
 
     def _format_search_context(self, search_results: list) -> str:
@@ -41,7 +41,11 @@ class AnswerCompilerAgent:
         sources = []
         sources.append("\n\n---\n\nSources:")
         for idx, result in enumerate(search_results, 1):
-            score_info = f" (relevance: {result.relevance_score:.2f})" if result.relevance_score > 0 else ""
+            score_info = (
+                f" (relevance: {result.relevance_score:.2f})"
+                if result.relevance_score > 0
+                else ""
+            )
             sources.append(f"[{idx}] {result.title}{score_info}")
             sources.append(f"    {result.url}")
         return "\n".join(sources)

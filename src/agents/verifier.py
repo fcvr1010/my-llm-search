@@ -12,17 +12,17 @@ from src.config import config
 class VerifierAgent:
     """Agent that verifies if an answer is properly grounded in the cited sources."""
 
-    def __init__(self, model_name: str = None):
+    def __init__(self):
         """Initialize the verifier agent."""
         self.llm = ChatOllama(
             base_url=config.ollama_base_url,
-            model=model_name or config.ollama_model,
-            temperature=0.0,  # Use deterministic verification
+            model=config.verifier_model,
+            temperature=config.verifier_temperature,
         )
 
     def verify_answer(
         self, user_query: str, answer: str, search_results: list
-    ) -> tuple[Literal["MISALIGNED", "ACCEPTABLE", "GOOD"], str]:
+    ) -> tuple[Literal["MISALIGNED", "ACCEPTABLE", "GOOD", "N/A"], str]:
         """
         Verify if the answer is properly aligned with the cited references.
 
@@ -33,7 +33,7 @@ class VerifierAgent:
 
         Returns:
             A tuple of (category, reasoning) where:
-            - category: "MISALIGNED", "ACCEPTABLE", or "GOOD"
+            - category: "MISALIGNED", "ACCEPTABLE", "GOOD", or "N/A"
             - reasoning: Brief explanation of the assessment
         """
         # Format the source context
@@ -54,7 +54,9 @@ ANSWER TO VERIFY:
 
         try:
             response = self.llm.invoke(messages)
-            response_text = response.content if hasattr(response, "content") else str(response)
+            response_text = (
+                response.content if hasattr(response, "content") else str(response)
+            )
 
             # Extract JSON from response
             verification_data = self._extract_json_verification(response_text)
@@ -62,19 +64,23 @@ ANSWER TO VERIFY:
             if verification_data and "category" in verification_data:
                 category = verification_data["category"].upper()
                 # Validate category
-                if category in ["MISALIGNED", "ACCEPTABLE", "GOOD"]:
+                if category in ["MISALIGNED", "ACCEPTABLE", "GOOD", "N/A"]:
                     reasoning = verification_data.get("reasoning", "")
                     return category, reasoning
                 else:
-                    print(f"  Warning: Invalid category '{category}', defaulting to ACCEPTABLE")
-                    return "ACCEPTABLE", verification_data.get("reasoning", "Invalid category")
+                    print(
+                        f"  Warning: Invalid category '{category}', defaulting to N/A"
+                    )
+                    return "N/A", verification_data.get("reasoning", "Invalid category")
             else:
-                print(f"  Warning: Could not parse verification from response: {response_text}")
-                return "ACCEPTABLE", "Could not parse verification result"
+                print(
+                    f"  Warning: Could not parse verification from response: {response_text}"
+                )
+                return "N/A", "Could not parse verification result"
 
         except Exception as e:
             print(f"  Error verifying answer: {e}")
-            return "ACCEPTABLE", f"Error: {str(e)}"
+            return "N/A", f"Error: {str(e)}"
 
     def _format_sources_context(self, search_results: list) -> str:
         """Format search results into a context string for verification."""

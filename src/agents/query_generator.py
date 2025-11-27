@@ -5,18 +5,19 @@ import json
 from langchain_ollama import ChatOllama
 
 from src.config import config
+from src.ui import ui
 from src.utils import extract_json_from_text
 
 
 class QueryGeneratorAgent:
     """Agent that generates search queries from user questions."""
 
-    def __init__(self, model_name: str = None):
+    def __init__(self):
         """Initialize the query generator agent."""
         self.llm = ChatOllama(
             base_url=config.ollama_base_url,
-            model=model_name or config.ollama_model,
-            temperature=0.5,
+            model=config.query_generator_model,
+            temperature=config.query_generator_temperature,
         )
 
     def generate_queries(self, user_query: str) -> list[str]:
@@ -51,5 +52,5 @@ class QueryGeneratorAgent:
             return [str(q) for q in queries]
 
         # Fallback: use the original query
-        print(f"Warning: Could not parse queries from: {content}")
+        ui.add_warning(f"Could not parse web queries from: {content}")
         return [user_query]
